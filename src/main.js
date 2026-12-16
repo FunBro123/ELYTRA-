@@ -1,24 +1,129 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Webview } from "@tauri-apps/api/webview";
-const $=id=>document.getElementById(id), tabsEl=$("tabs"), address=$("address"), home=$("home"), webviews=$("webviews");
-let tabs=[],activeId=null,serial=0;
-function normalize(input){const v=input.trim();if(!v)return null;if(/^https?:\\/\\//i.test(v))return v;if(/^[\\w-]+(\\.[\\w-]+)+([/:?#].*)?$/i.test(v))return "https://"+v;return "https://www.google.com/search?q="+encodeURIComponent(v)}
-function activeTab(){return tabs.find(t=>t.id===activeId)}
-function renderTabs(){tabsEl.innerHTML="";for(const tab of tabs){const b=document.createElement("button");b.className="tab"+(tab.id===activeId?" active":"");const label=document.createElement("span");label.textContent=tab.title;const close=document.createElement("span");close.className="close";close.textContent="×";close.onclick=async e=>{e.stopPropagation();await closeTab(tab.id)};b.append(label,close);b.onclick=()=>selectTab(tab.id);tabsEl.append(b)}}
-async function createTab(url=null){const id="elytra-tab-"+(++serial),tab={id,title:url?new URL(url).hostname:"Новая вкладка",url,view:null};tabs.push(tab);activeId=id;renderTabs();if(url)await showWebview(tab);else await showHome()}
-async function showHome(){for(const t of tabs)if(t.view)await t.view.hide();webviews.style.display="none";home.style.display="flex";address.value=""}
-async function bounds(){const w=getCurrentWindow(),scale=await w.scaleFactor(),size=await w.innerSize();return{x:18,y:140,width:Math.max(100,size.width/scale-36),height:Math.max(100,size.height/scale-184)}}
-async function showWebview(tab){home.style.display="none";webviews.style.display="block";try{const b=await bounds();for(const t of tabs)if(t.id!==tab.id&&t.view)await t.view.hide();if(!tab.view){tab.view=new Webview(getCurrentWindow(),tab.id,{url:tab.url,...b,focus:true});tab.view.once("tauri://error",e=>console.error("ELYTRA webview error",e))}else{await tab.view.setBounds(b);await tab.view.show()}address.value=tab.url||""}catch(e){console.error(e);home.style.display="flex";webviews.style.display="none";alert("Не удалось создать вкладку WebView. Проверьте разрешения и журнал приложения.")}}
-async function selectTab(id){const t=tabs.find(x=>x.id===id);if(!t)return;activeId=id;renderTabs();if(t.url)await showWebview(t);else await showHome()}
-async function closeTab(id){const i=tabs.findIndex(t=>t.id===id);if(i<0)return;const [t]=tabs.splice(i,1);if(t.view)await t.view.close();if(activeId===id){if(!tabs.length)// ELYTRA app startup
-await createTab();else await selectTab(tabs[Math.max(0,i-1)].id)}renderTabs()}
-async function navigate(raw){const url=normalize(raw);if(!url)return;let t=activeTab();if(!t){await createTab(url);return}t.url=url;t.title=new URL(url).hostname;renderTabs();await showWebview(t)}
-$("address-form").onsubmit=async e=>{e.preventDefault();await navigate(address.value)};
-$("home-form").onsubmit=async e=>{e.preventDefault();await navigate($("home-search").value)};
-$("new-tab").onclick=()=>createTab();
-$("back").onclick=async()=>{const t=activeTab();if(t?.view)await t.view.eval("history.back()")};
-$("forward").onclick=async()=>{const t=activeTab();if(t?.view)await t.view.eval("history.forward()")};
-$("reload").onclick=async()=>{const t=activeTab();if(t?.view)await t.view.reload()};
-document.querySelectorAll("[data-url]").forEach(b=>b.onclick=()=>navigate(b.dataset.url));
-window.addEventListener("resize",async()=>{const t=activeTab();if(t?.view)await t.view.setBounds(await bounds())});
+
+const $ = (id) => document.getElementById(id);
+const tabsEl = $("tabs");
+const address = $("address");
+const home = $("home");
+const webviews = $("webviews");
+
+let tabs = [];
+let activeId = null;
+let serial = 0;
+
+function normalize(input) {
+  const value = input.trim();
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+  } catch {}
+  if (/^[\w-]+(?:\.[\w-]+)+(?:[/:?#].*)?$/i.test(value)) return "https://" + value;
+  return "https://www.google.com/search?q=" + encodeURIComponent(value);
+}
+
+function activeTab() { return tabs.find((tab) => tab.id === activeId); }
+
+function renderTabs() {
+  tabsEl.innerHTML = "";
+  for (const tab of tabs) {
+    const button = document.createElement("button");
+    button.className = "tab" + (tab.id === activeId ? " active" : "");
+    const label = document.createElement("span");
+    label.textContent = tab.title;
+    const close = document.createElement("span");
+    close.className = "close";
+    close.textContent = "×";
+    close.onclick = async (event) => { event.stopPropagation(); await closeTab(tab.id); };
+    button.append(label, close);
+    button.onclick = () => selectTab(tab.id);
+    tabsEl.append(button);
+  }
+}
+
+async function createTab(url = null) {
+  const id = "elytra-tab-" + (++serial);
+  tabs.push({ id, title: url ? new URL(url).hostname : "Новая вкладка", url, view: null });
+  activeId = id;
+  renderTabs();
+  if (url) await showWebview(activeTab());
+  else await showHome();
+}
+
+async function showHome() {
+  for (const tab of tabs) if (tab.view) await tab.view.hide();
+  webviews.style.display = "none";
+  home.style.display = "flex";
+  address.value = "";
+}
+
+async function getBounds() {
+  const window = getCurrentWindow();
+  const scale = await window.scaleFactor();
+  const size = await window.innerSize();
+  return { x: 18, y: 140, width: Math.max(100, size.width / scale - 36), height: Math.max(100, size.height / scale - 184) };
+}
+
+async function showWebview(tab) {
+  home.style.display = "none";
+  webviews.style.display = "block";
+  try {
+    const bounds = await getBounds();
+    for (const other of tabs) if (other.id !== tab.id && other.view) await other.view.hide();
+    if (!tab.view) {
+      tab.view = new Webview(getCurrentWindow(), tab.id, { url: tab.url, ...bounds, focus: true });
+      tab.view.once("tauri://error", (event) => console.error("ELYTRA WebView error", event));
+    } else {
+      await tab.view.setBounds(bounds);
+      await tab.view.show();
+    }
+    address.value = tab.url || "";
+  } catch (error) {
+    console.error(error);
+    home.style.display = "flex";
+    webviews.style.display = "none";
+    alert("Не удалось открыть страницу. Проверьте журнал приложения.");
+  }
+}
+
+async function selectTab(id) {
+  const tab = tabs.find((item) => item.id === id);
+  if (!tab) return;
+  activeId = id;
+  renderTabs();
+  if (tab.url) await showWebview(tab);
+  else await showHome();
+}
+
+async function closeTab(id) {
+  const index = tabs.findIndex((tab) => tab.id === id);
+  if (index < 0) return;
+  const [tab] = tabs.splice(index, 1);
+  if (tab.view) await tab.view.close();
+  if (activeId === id) {
+    if (tabs.length === 0) await createTab();
+    else await selectTab(tabs[Math.max(0, index - 1)].id);
+  }
+  renderTabs();
+}
+
+async function navigate(raw) {
+  const url = normalize(raw);
+  if (!url) return;
+  let tab = activeTab();
+  if (!tab) { await createTab(url); return; }
+  tab.url = url;
+  tab.title = new URL(url).hostname;
+  renderTabs();
+  await showWebview(tab);
+}
+
+$("address-form").onsubmit = async (event) => { event.preventDefault(); await navigate(address.value); };
+$("home-form").onsubmit = async (event) => { event.preventDefault(); await navigate($("home-search").value); };
+$("new-tab").onclick = () => createTab();
+$("back").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.eval("history.back()"); };
+$("forward").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.eval("history.forward()"); };
+$("reload").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.reload(); };
+document.querySelectorAll("[data-url]").forEach((button) => { button.onclick = () => navigate(button.dataset.url); });
+window.addEventListener("resize", async () => { const tab = activeTab(); if (tab?.view) await tab.view.setBounds(await getBounds()); });
 await createTab();
