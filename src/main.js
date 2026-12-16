@@ -10,7 +10,8 @@ async function showHome(){for(const t of tabs)if(t.view)await t.view.hide();webv
 async function bounds(){const w=getCurrentWindow(),scale=await w.scaleFactor(),size=await w.innerSize();return{x:18,y:140,width:Math.max(100,size.width/scale-36),height:Math.max(100,size.height/scale-184)}}
 async function showWebview(tab){home.style.display="none";webviews.style.display="block";try{const b=await bounds();for(const t of tabs)if(t.id!==tab.id&&t.view)await t.view.hide();if(!tab.view){tab.view=new Webview(getCurrentWindow(),tab.id,{url:tab.url,...b,focus:true});tab.view.once("tauri://error",e=>console.error("ELYTRA webview error",e))}else{await tab.view.setBounds(b);await tab.view.show()}address.value=tab.url||""}catch(e){console.error(e);home.style.display="flex";webviews.style.display="none";alert("Не удалось создать вкладку WebView. Проверьте разрешения и журнал приложения.")}}
 async function selectTab(id){const t=tabs.find(x=>x.id===id);if(!t)return;activeId=id;renderTabs();if(t.url)await showWebview(t);else await showHome()}
-async function closeTab(id){const i=tabs.findIndex(t=>t.id===id);if(i<0)return;const [t]=tabs.splice(i,1);if(t.view)await t.view.close();if(activeId===id){if(!tabs.length)await createTab();else await selectTab(tabs[Math.max(0,i-1)].id)}renderTabs()}
+async function closeTab(id){const i=tabs.findIndex(t=>t.id===id);if(i<0)return;const [t]=tabs.splice(i,1);if(t.view)await t.view.close();if(activeId===id){if(!tabs.length)// ELYTRA app startup
+await createTab();else await selectTab(tabs[Math.max(0,i-1)].id)}renderTabs()}
 async function navigate(raw){const url=normalize(raw);if(!url)return;let t=activeTab();if(!t){await createTab(url);return}t.url=url;t.title=new URL(url).hostname;renderTabs();await showWebview(t)}
 $("address-form").onsubmit=async e=>{e.preventDefault();await navigate(address.value)};
 $("home-form").onsubmit=async e=>{e.preventDefault();await navigate($("home-search").value)};
