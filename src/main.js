@@ -101,7 +101,7 @@ async function closeTab(id) {
   const [tab] = tabs.splice(index, 1);
   if (tab.view) await tab.view.close();
   if (activeId === id) {
-    if (tabs.length === 0) await createTab();
+    if (tabs.length === 0) createTab();
     else await selectTab(tabs[Math.max(0, index - 1)].id);
   }
   renderTabs();
