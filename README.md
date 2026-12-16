@@ -1,18 +1,25 @@
-# ELYTRA — Android starter
+# ELYTRA
 
-Первая техническая основа браузера ELYTRA.
+Cross-platform browser project built with Rust + Tauri 2.
 
-## Возможности версии 0.1.0
-- Android-приложение на Kotlin.
-- Встроенный Android WebView, адресная строка и поиск.
-- Несколько вкладок; долгое нажатие по вкладке закрывает её.
-- Назад / вперёд / обновить.
-- Локальная история и сохранение текущей страницы в закладки.
-- Загрузка файлов через системный DownloadManager.
-- GitHub Actions для автоматической сборки APK.
+## Target platforms
+- Android
+- Windows
+- Linux
+- macOS
 
-## Сборка
-Открой проект в Android Studio или запусти workflow Build ELYTRA Android на GitHub.
+## Current milestone
+- Shared Rust/Tauri application shell.
+- Dark ELYTRA interface.
+- Address/search bar.
+- Multi-tab UI backed by platform WebViews.
+- Back, forward, reload, new tab, and close tab controls.
+- GitHub Actions workflows for Windows, Linux, macOS, and Android builds.
 
-## Текущие ограничения
-Это стартовая версия, не готовый браузер из концепта. Пока используется системный Android WebView. Собственный Rust-движок, блокировщик рекламы, система расширений, синхронизация и приватный режим ещё не реализованы.
+## Browser engine status
+This milestone uses the operating-system WebView: Android System WebView, WebView2 on Windows, WebKitGTK on Linux, and WKWebView on macOS. It is not a standalone Chromium or Gecko engine. Engine-level ad blocking, extension APIs, hardened private browsing, sync, and memory optimization are not implemented yet and need dedicated development and security testing.
+
+## Development
+Install Node.js 22, Rust stable, and the platform prerequisites. Run npm install, then npm run tauri dev.
+
+For Android, initialize the Tauri Android project with cargo tauri android init, then build with cargo tauri android build --apk.
