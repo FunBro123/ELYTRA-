@@ -126,4 +126,4 @@ $("forward").onclick = async () => { const tab = activeTab(); if (tab?.view) awa
 $("reload").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.reload(); };
 document.querySelectorAll("[data-url]").forEach((button) => { button.onclick = () => navigate(button.dataset.url); });
 window.addEventListener("resize", async () => { const tab = activeTab(); if (tab?.view) await tab.view.setBounds(await getBounds()); });
-await createTab();
+void createTab();
