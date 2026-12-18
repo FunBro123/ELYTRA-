@@ -30,6 +30,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
       - run: npm install
+      - name: Generate application icons
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          os.makedirs("src-tauri/icons", exist_ok=True)
+          size = 512
+          image = Image.new("RGBA", (size, size), (12, 16, 28, 255))
+          draw = ImageDraw.Draw(image)
+          draw.rounded_rectangle((36, 36, 476, 476), radius=112, fill=(20, 34, 58, 255), outline=(74, 222, 220, 255), width=12)
+          draw.polygon([(256, 88), (382, 392), (256, 326), (130, 392)], fill=(74, 222, 220, 255))
+          draw.polygon([(256, 154), (315, 340), (256, 300), (197, 340)], fill=(12, 16, 28, 255))
+          image.save("src-tauri/icons/icon.png")
+          image.save("src-tauri/icons/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
+          PY
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
         env:
