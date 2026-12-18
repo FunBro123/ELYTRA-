@@ -24,7 +24,26 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools,platforms;android-35,build-tools;35.0.0
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Generate application icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          os.makedirs("src-tauri/icons", exist_ok=True)
+          image = Image.new("RGBA", (512, 512), (12, 16, 28, 255))
+          draw = ImageDraw.Draw(image)
+          draw.rounded_rectangle((36, 36, 476, 476), radius=112, fill=(20, 34, 58, 255), outline=(74, 222, 220, 255), width=12)
+          draw.polygon([(256, 88), (382, 392), (256, 326), (130, 392)], fill=(74, 222, 220, 255))
+          draw.polygon([(256, 154), (315, 340), (256, 300), (197, 340)], fill=(12, 16, 28, 255))
+          image.save("src-tauri/icons/icon.png")
+          image.save("src-tauri/icons/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
+          PY
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential curl wget file libssl-dev
       - run: npm install
