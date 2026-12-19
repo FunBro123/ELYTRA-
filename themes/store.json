@@ -1,0 +1,38 @@
+[
+  {
+    "id": "dark",
+    "name": "ELYTRA Dark",
+    "description": "Фирменная тёмная тема с фиолетово-голубыми акцентами.",
+    "priceLabel": "Бесплатно"
+  },
+  {
+    "id": "midnight",
+    "name": "Midnight Blue",
+    "description": "Глубокие синие оттенки для ночной работы.",
+    "priceLabel": "Бесплатно"
+  },
+  {
+    "id": "light",
+    "name": "Cloud Light",
+    "description": "Светлое минималистичное оформление.",
+    "priceLabel": "Бесплатно"
+  },
+  {
+    "id": "forest",
+    "name": "Forest",
+    "description": "Спокойные зелёные оттенки.",
+    "priceLabel": "Бесплатно"
+  },
+  {
+    "id": "sunset",
+    "name": "Sunset",
+    "description": "Тёплая палитра закатных цветов.",
+    "priceLabel": "Бесплатно"
+  },
+  {
+    "id": "amoled",
+    "name": "AMOLED",
+    "description": "Чёрный интерфейс для OLED-экранов.",
+    "priceLabel": "Бесплатно"
+  }
+]
