@@ -2,182 +2,107 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Webview } from "@tauri-apps/api/webview";
 
 const $ = (id) => document.getElementById(id);
-const tabsEl = $("tabs");
-const address = $("address");
-const home = $("home");
-const webviews = $("webviews");
-
-let tabs = [];
-let activeId = null;
-let serial = 0;
-const readStore = (key, fallback = []) => {
-  try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; }
-  catch { return fallback; }
-};
-let bookmarks = readStore("elytra.bookmarks");
-let historyItems = readStore("elytra.history");
-
-function saveStore() {
-  localStorage.setItem("elytra.bookmarks", JSON.stringify(bookmarks));
-  localStorage.setItem("elytra.history", JSON.stringify(historyItems.slice(0, 100)));
+const tabsEl = $("tabs"), address = $("address"), home = $("home"), webviews = $("webviews"), stage = $("stage");
+let tabs = [], activeId = null, serial = 0, page = "home";
+const read = (key, fallback=[]) => { try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; } };
+const store = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+let bookmarks = read("elytra.bookmarks"), historyItems = read("elytra.history"), downloads = read("elytra.downloads"), notes = read("elytra.notes", {});
+let plugins = read("elytra.plugins", {adblock:true,translator:true,notes:true,screenshot:true});
+let theme = localStorage.getItem("elytra.theme") || "dark";
+const pluginInfo = [
+ ["adblock","Блокировщик рекламы","Удаляет типовые рекламные блоки и всплывающие элементы на открытых страницах.","盾"],
+ ["translator","Переводчик страниц","Открывает перевод текущего сайта через Google Переводчик.","文"],
+ ["notes","Заметки на сайте","Сохраняет личные заметки отдельно для каждого адреса.","✎"],
+ ["screenshot","Снимок страницы","Открывает печать страницы — можно сохранить страницу в PDF средствами системы.","▧"]
+];
+function normalize(raw) {
+ const v=raw.trim(); if(!v)return null;
+ try { const u=new URL(v); if(["http:","https:"].includes(u.protocol))return u.href; } catch {}
+ if(/^[\w-]+(?:\.[\w-]+)+(?:[/:?#].*)?$/i.test(v))return "https://"+v;
+ const engine=localStorage.getItem("elytra.searchEngine")||"https://www.google.com/search?q=";
+ return engine+encodeURIComponent(v);
 }
-function normalize(input) {
-  const value = input.trim();
-  if (!value) return null;
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
-  } catch {}
-  if (/^[\w-]+(?:\.[\w-]+)+(?:[/:?#].*)?$/i.test(value)) return "https://" + value;
-  const engine = localStorage.getItem("elytra.searchEngine") || "https://www.google.com/search?q=";
-  return engine + encodeURIComponent(value);
+function activeTab(){return tabs.find(t=>t.id===activeId);}
+function titleFor(url){try{return new URL(url).hostname}catch{return url}}
+function addHistory(url){historyItems=[{url,title:titleFor(url),visitedAt:Date.now()},...historyItems.filter(x=>x.url!==url)].slice(0,500);store("elytra.history",historyItems);}
+function renderTabs(){
+ tabsEl.innerHTML="";
+ for(const tab of tabs){const b=document.createElement("button");b.className="tab"+(tab.id===activeId?" active":"");const s=document.createElement("span");s.textContent=tab.title;const c=document.createElement("span");c.className="close";c.textContent="×";c.onclick=e=>{e.stopPropagation();closeTab(tab.id)};b.append(s,c);b.onclick=()=>selectTab(tab.id);tabsEl.append(b);}
 }
-function activeTab() { return tabs.find((tab) => tab.id === activeId); }
-function renderSaved() {
-  const list = $("saved-sites");
-  if (!list) return;
-  list.innerHTML = "";
-  const items = [...bookmarks.map((x) => ({...x, kind:"bookmark"})), ...historyItems.slice(0, 6).map((x) => ({...x, kind:"history"}))];
-  if (!items.length) {
-    const empty = document.createElement("span");
-    empty.className = "saved-empty";
-    empty.textContent = "Сохранённые сайты и недавние страницы появятся здесь";
-    list.append(empty);
-    return;
-  }
-  for (const item of items.slice(0, 14)) {
-    const button = document.createElement("button");
-    button.className = "saved-item";
-    button.title = item.url;
-    const icon = document.createElement("span");
-    icon.textContent = item.kind === "bookmark" ? "★" : "↗";
-    const label = document.createElement("span");
-    label.textContent = item.title || new URL(item.url).hostname;
-    button.append(icon, label);
-    button.onclick = () => navigate(item.url);
-    list.append(button);
-  }
+async function bounds(){const w=getCurrentWindow(),scale=await w.scaleFactor(),size=await w.innerSize();return{x:18,y:140,width:Math.max(100,size.width/scale-36),height:Math.max(100,size.height/scale-184)};}
+async function injectPageTools(tab){
+ if(!tab?.view)return;
+ const adblock=!!plugins.adblock;
+ const script=`(()=>{if(window.__elytraToolsInstalled)return;window.__elytraToolsInstalled=true;const clean=()=>{const selectors=['[id*=" 광고"]','[id*="ad-"]','[class*="ad-banner"]','[class*="advertisement"]','[class*="sponsor"]','iframe[src*="doubleclick"]','iframe[src*="googlesyndication"]','[aria-label*="Advertisement"]'];for(const s of selectors){try{document.querySelectorAll(s).forEach(e=>e.remove())}catch{}}};if(${adblock}){clean();new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});} })()`;
+ try{await tab.view.eval(script)}catch(e){console.debug("ELYTRA page tools",e)}
 }
-function renderTabs() {
-  tabsEl.innerHTML = "";
-  for (const tab of tabs) {
-    const button = document.createElement("button");
-    button.className = "tab" + (tab.id === activeId ? " active" : "");
-    const label = document.createElement("span");
-    label.textContent = tab.title;
-    const close = document.createElement("span");
-    close.className = "close";
-    close.textContent = "×";
-    close.onclick = async (event) => { event.stopPropagation(); await closeTab(tab.id); };
-    button.append(label, close);
-    button.onclick = () => selectTab(tab.id);
-    tabsEl.append(button);
-  }
+async function createTab(url=null){
+ const id="elytra-tab-"+(++serial);tabs.push({id,title:url?titleFor(url):"Новая вкладка",url,view:null});activeId=id;renderTabs();if(url)await showWebview(activeTab());else showPage("home");
 }
-async function createTab(url = null) {
-  const id = "elytra-tab-" + (++serial);
-  tabs.push({ id, title: url ? new URL(url).hostname : "Новая вкладка", url, view: null });
-  activeId = id;
-  renderTabs();
-  if (url) await showWebview(activeTab());
-  else await showHome();
+async function showPage(name){
+ page=name;for(const t of tabs)if(t.view)await t.view.hide();
+ webviews.style.display="none";home.style.display=name==="home"?"flex":"none";address.value=activeTab()?.url||"";
+ if(name!=="home"){home.style.display="none";renderPage(name);}
+ if(name==="home")renderSaved();
 }
-async function showHome() {
-  for (const tab of tabs) if (tab.view) await tab.view.hide();
-  webviews.style.display = "none";
-  home.style.display = "flex";
-  address.value = "";
-  renderSaved();
+async function showWebview(tab){
+ page="web";home.style.display="none";webviews.style.display="block";
+ try{const b=await bounds();for(const t of tabs)if(t.id!==tab.id&&t.view)await t.view.hide();
+ if(!tab.view){tab.view=new Webview(getCurrentWindow(),tab.id,{url:tab.url,...b,focus:true});tab.view.once("tauri://error",e=>console.error("WebView",e));}
+ else{await tab.view.setBounds(b);await tab.view.show();await tab.view.eval("window.location.href="+JSON.stringify(tab.url));}
+ address.value=tab.url||"";setTimeout(()=>injectPageTools(tab),700);
+ }catch(e){console.error(e);showPage("home");alert("Не удалось открыть страницу. Проверьте подключение.");}
 }
-async function getBounds() {
-  const window = getCurrentWindow();
-  const scale = await window.scaleFactor();
-  const size = await window.innerSize();
-  return { x: 18, y: 140, width: Math.max(100, size.width / scale - 36), height: Math.max(100, size.height / scale - 184) };
+async function selectTab(id){const t=tabs.find(x=>x.id===id);if(!t)return;activeId=id;renderTabs();if(t.url)await showWebview(t);else await showPage("home");}
+async function closeTab(id){const i=tabs.findIndex(x=>x.id===id);if(i<0)return;const [t]=tabs.splice(i,1);if(t.view)await t.view.close();if(activeId===id){if(!tabs.length)await createTab();else await selectTab(tabs[Math.max(0,i-1)].id);}renderTabs();}
+async function navigate(raw){const url=normalize(raw);if(!url)return;let t=activeTab();if(!t){await createTab(url);addHistory(url);return;}t.url=url;t.title=titleFor(url);addHistory(url);renderTabs();await showWebview(t);}
+function toggleBookmark(){const t=activeTab();if(!t?.url)return;const i=bookmarks.findIndex(x=>x.url===t.url);if(i>=0)bookmarks.splice(i,1);else bookmarks.unshift({url:t.url,title:t.title});store("elytra.bookmarks",bookmarks);updateBookmark();if(page!=="web")renderPage(page);renderSaved();}
+function updateBookmark(){const t=activeTab(),b=$("bookmark");if(b)b.textContent=t?.url&&bookmarks.some(x=>x.url===t.url)?"★":"☆";}
+function renderSaved(){const el=$("saved-sites");if(!el)return;el.innerHTML="";const list=[...bookmarks,...historyItems.slice(0,6)];if(!list.length){el.textContent="Сохранённые сайты и недавние страницы появятся здесь";return;}list.slice(0,12).forEach(x=>{const b=document.createElement("button");b.className="saved-item";b.textContent=x.title||titleFor(x.url);b.title=x.url;b.onclick=()=>navigate(x.url);el.append(b);});}
+function shell(title,desc,content){home.style.display="none";webviews.style.display="none";let el=$("internal-page");if(!el){el=document.createElement("section");el.id="internal-page";el.className="internal-page";stage.append(el);}el.style.display="block";el.innerHTML="";const h=document.createElement("div");h.className="page-head";const t=document.createElement("h2");t.textContent=title;const p=document.createElement("p");p.textContent=desc;h.append(t,p);el.append(h,content);}
+function panel(){const d=document.createElement("div");d.className="panel-list";return d;}
+function row(title,sub,action,label="Открыть"){const r=document.createElement("div");r.className="data-row";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small");b.textContent=title;c.textContent=sub;a.append(b,c);const btn=document.createElement("button");btn.textContent=label;btn.onclick=action;r.append(a,btn);return r;}
+function renderPage(name){
+ const old=$("internal-page");if(old)old.remove();
+ const wrap=panel();
+ if(name==="bookmarks"){bookmarks.forEach((x,i)=>wrap.append(row(x.title||titleFor(x.url),x.url,()=>navigate(x.url),"Перейти"),));}
+ if(name==="history"){historyItems.forEach(x=>wrap.append(row(x.title,x.url+" · "+new Date(x.visitedAt).toLocaleString(),()=>navigate(x.url),"Открыть")));const clear=document.createElement("button");clear.className="danger";clear.textContent="Очистить историю";clear.onclick=()=>{historyItems=[];store("elytra.history",historyItems);renderPage("history")};wrap.prepend(clear);}
+ if(name==="downloads"){
+  const form=document.createElement("form");form.className="download-form";const input=document.createElement("input");input.placeholder="Прямая ссылка на файл (https://…)";const btn=document.createElement("button");btn.textContent="Скачать";form.append(input,btn);form.onsubmit=async e=>{e.preventDefault();await downloadFile(input.value)};wrap.append(form);
+  downloads.forEach(x=>wrap.append(row(x.name,x.status+(x.size?" · "+x.size:""),()=>{if(x.url)window.open(x.url,"_blank")},"Источник")));
+  const note=document.createElement("p");note.className="muted-note";note.textContent="Здесь отображаются файлы, скачанные через форму ELYTRA. Автоматический перехват загрузок из сторонних сайтов пока зависит от системного WebView.";wrap.append(note);
+ }
+ if(name==="plugins"){
+  pluginInfo.forEach(([id,title,desc,icon])=>{const r=document.createElement("div");r.className="plugin-row";const info=document.createElement("div"),h=document.createElement("strong"),p=document.createElement("small");h.textContent=icon+"  "+title;p.textContent=desc;info.append(h,p);const label=document.createElement("label");label.className="switch";const input=document.createElement("input");input.type="checkbox";input.checked=!!plugins[id];input.onchange=()=>{plugins[id]=input.checked;store("elytra.plugins",plugins);if(id==="adblock")injectPageTools(activeTab());};const span=document.createElement("span");label.append(input,span);r.append(info,label);wrap.append(r);});
+ }
+ if(name==="settings"){
+  const heading=document.createElement("h3");heading.textContent="Оформление";wrap.append(heading);const select=document.createElement("select");select.innerHTML='<option value="dark">Тёмная</option><option value="midnight">Полночь</option><option value="light">Светлая</option>';select.value=theme;select.onchange=()=>{theme=select.value;localStorage.setItem("elytra.theme",theme);applyTheme()};wrap.append(select);
+  const search=document.createElement("select");search.innerHTML='<option value="https://www.google.com/search?q=">Google</option><option value="https://www.bing.com/search?q=">Bing</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option>';search.value=localStorage.getItem("elytra.searchEngine")||"https://www.google.com/search?q=";search.onchange=()=>localStorage.setItem("elytra.searchEngine",search.value);wrap.append(document.createElement("hr"),document.createTextNode("Поисковая система по умолчанию"),search);
+ }
+ if(name==="notes"){
+  const t=activeTab(),key=t?.url||"elytra://home";const label=document.createElement("p");label.textContent="Заметка для: "+key;const area=document.createElement("textarea");area.className="notes-area";area.placeholder="Ваши заметки для этого сайта…";area.value=notes[key]||"";area.oninput=()=>{notes[key]=area.value;store("elytra.notes",notes)};wrap.append(label,area);
+ }
+ if(name==="translate"){
+  const t=activeTab(),p=document.createElement("p");p.textContent=t?.url?"Перевести текущую страницу: "+t.url:"Сначала откройте сайт.";wrap.append(p);const b=document.createElement("button");b.textContent="Открыть перевод";b.disabled=!t?.url;b.onclick=()=>createTab("https://translate.google.com/translate?sl=auto&tl=ru&u="+encodeURIComponent(t.url));wrap.append(b);
+ }
+ if(name==="screenshot"){
+  const p=document.createElement("p");p.textContent="Инструмент снимка доступен для текущей страницы через системную печать. Выберите «Сохранить как PDF» в диалоге печати.";const b=document.createElement("button");b.textContent="Печать / сохранить в PDF";b.disabled=!activeTab()?.view;b.onclick=()=>activeTab()?.view?.eval("window.print()");wrap.append(p,b);
+ }
+ const nav=document.createElement("div");nav.className="page-nav";[["home","Главная"],["bookmarks","Закладки"],["history","История"],["downloads","Загрузки"],["plugins","Плагины"],["settings","Настройки"]].forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.className=id===name?"selected":"";b.onclick=()=>showPage(id);nav.append(b)});wrap.prepend(nav);shell(({bookmarks:"Закладки",history:"История",downloads:"Загрузки",plugins:"Плагины",settings:"Настройки",notes:"Заметки",translate:"Переводчик",screenshot:"Снимок страницы"})[name]||"ELYTRA","Управление браузером и инструментами",wrap);updateBookmark();
 }
-async function showWebview(tab) {
-  home.style.display = "none";
-  webviews.style.display = "block";
-  try {
-    const bounds = await getBounds();
-    for (const other of tabs) if (other.id !== tab.id && other.view) await other.view.hide();
-    if (!tab.view) {
-      tab.view = new Webview(getCurrentWindow(), tab.id, { url: tab.url, ...bounds, focus: true });
-      tab.view.once("tauri://error", (event) => console.error("ELYTRA WebView error", event));
-    } else {
-      await tab.view.setBounds(bounds);
-      await tab.view.show();
-      await tab.view.eval("window.location.href = " + JSON.stringify(tab.url));
-    }
-    address.value = tab.url || "";
-  } catch (error) {
-    console.error(error);
-    home.style.display = "flex";
-    webviews.style.display = "none";
-    alert("Не удалось открыть страницу. Проверьте подключение и журнал приложения.");
-  }
+async function downloadFile(raw){
+ const url=normalize(raw);if(!url)return;const entry={name:titleFor(url).split("/").pop()||"Файл",url,status:"Загрузка…",createdAt:Date.now()};downloads.unshift(entry);store("elytra.downloads",downloads);renderPage("downloads");
+ try{const response=await fetch(url);if(!response.ok)throw new Error("HTTP "+response.status);const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const a=document.createElement("a");a.href=objectUrl;a.download=decodeURIComponent(new URL(url).pathname.split("/").pop()||"download");a.click();URL.revokeObjectURL(objectUrl);entry.name=a.download;entry.status="Загружено";entry.size=(blob.size/1024/1024).toFixed(2)+" МБ";}
+ catch(e){entry.status="Не удалось скачать автоматически (возможен CORS). Открыть источник";entry.error=String(e);}
+ store("elytra.downloads",downloads);renderPage("downloads");
 }
-async function selectTab(id) {
-  const tab = tabs.find((item) => item.id === id);
-  if (!tab) return;
-  activeId = id;
-  renderTabs();
-  if (tab.url) await showWebview(tab);
-  else await showHome();
-}
-async function closeTab(id) {
-  const index = tabs.findIndex((tab) => tab.id === id);
-  if (index < 0) return;
-  const [tab] = tabs.splice(index, 1);
-  if (tab.view) await tab.view.close();
-  if (activeId === id) {
-    if (tabs.length === 0) await createTab();
-    else await selectTab(tabs[Math.max(0, index - 1)].id);
-  }
-  renderTabs();
-}
-function addHistory(url) {
-  const title = new URL(url).hostname;
-  historyItems = [{url, title, visitedAt:Date.now()}, ...historyItems.filter((x) => x.url !== url)].slice(0, 100);
-  saveStore();
-}
-async function navigate(raw) {
-  const url = normalize(raw);
-  if (!url) return;
-  let tab = activeTab();
-  if (!tab) { await createTab(url); addHistory(url); return; }
-  tab.url = url;
-  tab.title = new URL(url).hostname;
-  addHistory(url);
-  renderTabs();
-  await showWebview(tab);
-}
-function toggleBookmark() {
-  const tab = activeTab();
-  if (!tab?.url) return;
-  const index = bookmarks.findIndex((x) => x.url === tab.url);
-  if (index >= 0) bookmarks.splice(index, 1);
-  else bookmarks.unshift({url:tab.url, title:tab.title});
-  saveStore();
-  const button = $("bookmark");
-  if (button) button.textContent = bookmarks.some((x) => x.url === tab.url) ? "★" : "☆";
-  renderSaved();
-}
-$("address-form").onsubmit = async (event) => { event.preventDefault(); await navigate(address.value); };
-$("home-form").onsubmit = async (event) => { event.preventDefault(); await navigate($("home-search").value); };
-$("new-tab").onclick = () => createTab();
-$("bookmark").onclick = toggleBookmark;
-$("show-history").onclick = () => {
-  const rows = historyItems.slice(0, 30).map((x) => new Date(x.visitedAt).toLocaleString() + " — " + x.title).join("\n");
-  alert(rows || "История пока пуста.");
-};
-$("clear-history").onclick = () => {
-  if (confirm("Очистить историю посещений?")) { historyItems = []; saveStore(); renderSaved(); }
-};
-$("back").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.eval("history.back()"); };
-$("forward").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.eval("history.forward()"); };
-$("reload").onclick = async () => { const tab = activeTab(); if (tab?.view) await tab.view.reload(); };
-document.querySelectorAll("[data-url]").forEach((button) => { button.onclick = () => navigate(button.dataset.url); });
-window.addEventListener("resize", async () => { const tab = activeTab(); if (tab?.view) await tab.view.setBounds(await getBounds()); });
-void createTab();
-renderSaved();
+function applyTheme(){document.documentElement.dataset.theme=theme;}
+$("address-form").onsubmit=e=>{e.preventDefault();navigate(address.value)};$("home-form").onsubmit=e=>{e.preventDefault();navigate($("home-search").value)};
+$("new-tab").onclick=()=>createTab();$("bookmark").onclick=toggleBookmark;
+$("back").onclick=()=>activeTab()?.view?.eval("history.back()");$("forward").onclick=()=>activeTab()?.view?.eval("history.forward()");$("reload").onclick=()=>activeTab()?.view?.reload();
+$("show-history").onclick=()=>showPage("history");$("clear-history").onclick=()=>{historyItems=[];store("elytra.history",historyItems);renderSaved()};
+document.querySelectorAll("[data-url]").forEach(b=>b.onclick=()=>navigate(b.dataset.url));
+$("menu-toggle").onclick=()=> $("side-menu").classList.toggle("open");
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);$("side-menu").classList.remove("open")});
+window.addEventListener("resize",async()=>{const t=activeTab();if(t?.view)await t.view.setBounds(await bounds())});
+applyTheme();void createTab();renderSaved();
