@@ -26,9 +26,9 @@ Cross-platform browser project built with Rust, Tauri 2, JavaScript and HTML/CSS
 - Print-to-PDF and best-effort full-page PNG capture.
 
 ## Important limitations
-ELYTRA uses the operating-system WebView: Android System WebView, WebView2 on Windows, WebKitGTK on Linux and WKWebView on macOS. It does not bundle an independent Chromium or Gecko engine.
+ELYTRA now isolates page creation behind a browser-engine adapter (`src/engine/browser-engine.js`). The active adapter is still Tauri 2 system WebView; this boundary is groundwork for a real Chromium adapter, not a bundled Chromium engine. ELYTRA uses the operating-system WebView: Android System WebView, WebView2 on Windows, WebKitGTK on Linux and WKWebView on macOS. It does not bundle an independent Chromium or Gecko engine.
 
-The cosmetic ad filter removes selected DOM elements; it is not a full network-level tracker blocker. Direct-link download interception does not cover every JavaScript, Blob, POST or streaming download flow. The translation feature opens an external service. The PNG capture can miss cross-origin images or fail when the remote capture library is unavailable. The extension system runs user-provided JavaScript and is not compatible with the Chrome Web Store extension API. Private tabs are a UI/session feature and should not be treated as a guarantee of forensic-grade privacy or complete cookie isolation.
+The cosmetic ad filter removes selected DOM elements; it is not a full network-level tracker blocker. Direct-link download interception does not cover every JavaScript, Blob, POST or streaming download flow. Native direct-URL downloads are streamed in chunks to a temporary file and moved into the downloads folder only after completion. The translation feature opens an external service. The PNG capture can miss cross-origin images or fail when the remote capture library is unavailable. The extension system runs user-provided JavaScript and is not compatible with the Chrome Web Store extension API. Private tabs are a UI/session feature and should not be treated as a guarantee of forensic-grade privacy or complete cookie isolation.
 
 ## Development
 Install Node.js 22, Rust stable and the platform prerequisites. Run `npm install`, then `npm run tauri dev`.
