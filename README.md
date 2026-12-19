@@ -1,25 +1,36 @@
 # ELYTRA
 
-Cross-platform browser project built with Rust + Tauri 2.
+Cross-platform browser project built with Rust, Tauri 2, JavaScript and HTML/CSS.
 
-## Target platforms
+## Platforms
 - Android
 - Windows
 - Linux
 - macOS
 
-## Current milestone
-- Shared Rust/Tauri application shell.
-- Dark ELYTRA interface.
-- Address/search bar.
-- Multi-tab UI backed by platform WebViews.
-- Back, forward, reload, new tab, and close tab controls.
-- GitHub Actions workflows for Windows, Linux, macOS, and Android builds.
+## Implemented application features
+- Multi-tab browsing with back, forward, reload, tab close and private tabs.
+- Session restore for regular tabs.
+- Recently closed tab recovery and duplicate-tab shortcut.
+- Address bar with selectable Google, Bing and DuckDuckGo search.
+- Bookmarks and browsing history with search filters.
+- Per-site notes.
+- Reader mode for extracting the visible page's text into a simplified reading view.
+- Page zoom and find-in-page shortcuts.
+- Download manager for direct HTTP/HTTPS file URLs, with safe filenames, timeout and a 512 MB size limit.
+- Browser data backup and restore for bookmarks, history, notes, extensions, downloads, theme and closed-tab list.
+- Theme catalogue, local theme customization and theme import.
+- User JavaScript extensions with domain matching, enable/disable, edit, import and export.
+- Basic cosmetic ad filtering for common ad elements.
+- Page translation via an external Google Translate page.
+- Print-to-PDF and best-effort full-page PNG capture.
 
-## Browser engine status
-This milestone uses the operating-system WebView: Android System WebView, WebView2 on Windows, WebKitGTK on Linux, and WKWebView on macOS. It is not a standalone Chromium or Gecko engine. Engine-level ad blocking, extension APIs, hardened private browsing, sync, and memory optimization are not implemented yet and need dedicated development and security testing.
+## Important limitations
+ELYTRA uses the operating-system WebView: Android System WebView, WebView2 on Windows, WebKitGTK on Linux and WKWebView on macOS. It does not bundle an independent Chromium or Gecko engine.
+
+The cosmetic ad filter removes selected DOM elements; it is not a full network-level tracker blocker. Direct-link download interception does not cover every JavaScript, Blob, POST or streaming download flow. The translation feature opens an external service. The PNG capture can miss cross-origin images or fail when the remote capture library is unavailable. The extension system runs user-provided JavaScript and is not compatible with the Chrome Web Store extension API. Private tabs are a UI/session feature and should not be treated as a guarantee of forensic-grade privacy or complete cookie isolation.
 
 ## Development
-Install Node.js 22, Rust stable, and the platform prerequisites. Run npm install, then npm run tauri dev.
+Install Node.js 22, Rust stable and the platform prerequisites. Run `npm install`, then `npm run tauri dev`.
 
-For Android, initialize the Tauri Android project with cargo tauri android init, then build with cargo tauri android build --apk.
+For Android, initialize the Tauri Android project with `cargo tauri android init`, then build with `cargo tauri android build --apk`.
