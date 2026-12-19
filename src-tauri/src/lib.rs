@@ -39,10 +39,6 @@ async fn download_file(app: tauri::AppHandle, url: String) -> Result<DownloadRes
     let path_name = parsed.path_segments().and_then(|mut s| s.next_back())
         .filter(|s| !s.is_empty()).unwrap_or("download.bin");
     let filename = safe_filename(header_name.as_deref().unwrap_or(path_name));
-    let bytes = response.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err("Файл больше допустимого лимита ELYTRA (512 МБ)".into());
-    }
     let mut dir: PathBuf = app.path().app_data_dir().map_err(|e| e.to_string())?;
     dir.push("downloads");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -57,9 +53,51 @@ async fn download_file(app: tauri::AppHandle, url: String) -> Result<DownloadRes
             n += 1;
         }
     }
+
+    // Stream to a temporary file instead of buffering the whole download in RAM.
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default().as_nanos();
+    let temp_path = dir.join(format!(".elytra-{stamp}.part"));
+    let mut file = tokio::fs::File::create(&temp_path).await.map_err(|e| e.to_string())?;
+    let mut stream = response.bytes_stream();
+    let mut total: u64 = 0;
+    use futures_util::StreamExt;
+    use tokio::io::AsyncWriteExt;
+    while let Some(chunk) = stream.next().await {
+        let chunk = match chunk {
+            Ok(chunk) => chunk,
+            Err(error) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(&temp_path).await;
+                return Err(error.to_string());
+            }
+        };
+        total = total.saturating_add(chunk.len() as u64);
+        if total > MAX_BYTES {
+            drop(file);
+            let _ = tokio::fs::remove_file(&temp_path).await;
+            return Err("Файл больше допустимого лимита ELYTRA (512 МБ)".into());
+        }
+        if let Err(error) = file.write_all(&chunk).await {
+            drop(file);
+            let _ = tokio::fs::remove_file(&temp_path).await;
+            return Err(error.to_string());
+        }
+    }
+    if let Err(error) = file.flush().await {
+        drop(file);
+        let _ = tokio::fs::remove_file(&temp_path).await;
+        return Err(error.to_string());
+    }
+    drop(file);
+    if let Err(error) = tokio::fs::rename(&temp_path, &path).await {
+        let _ = tokio::fs::remove_file(&temp_path).await;
+        return Err(error.to_string());
+    }
+
     let final_name = path.file_name().and_then(|s| s.to_str()).unwrap_or(&filename).to_string();
-    fs::write(&path, &bytes).map_err(|e| e.to_string())?;
-    Ok(DownloadResult { path: path.to_string_lossy().to_string(), filename: final_name, bytes: bytes.len() })
+    Ok(DownloadResult { path: path.to_string_lossy().to_string(), filename: final_name, bytes: total as usize })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
