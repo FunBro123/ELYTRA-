@@ -19,3 +19,10 @@ html[data-theme=light] .theme-card{background:#fff;border-color:#d6dced}html[dat
 @media(max-width:560px){.theme-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.theme-card{padding:9px}.theme-preview{height:80px}}
 
 #private-tab{border:1px solid #66558f;background:#211b35;color:#d9c8ff;border-radius:10px;min-width:38px;height:40px;cursor:pointer}#private-tab:hover{background:#33264f}html[data-theme=light] #private-tab{background:#eee8fb;color:#523d78;border-color:#c9b9e8}
+
+.saved-filter{display:block;width:100%;max-width:520px;margin:8px 0 14px;padding:11px 13px;background:#101526;border:1px solid #343b5b;border-radius:9px;color:#fff;outline:none}
+.saved-filter:focus{border-color:#7887ff;box-shadow:0 0 0 2px #7887ff22}
+html[data-theme=light] .saved-filter{background:#fff;color:#202942;border-color:#cbd4e8}
+.extension-editor{display:grid;gap:9px;margin:12px 0 18px}
+.extension-editor input,.extension-editor textarea{width:100%;box-sizing:border-box;background:#101526;border:1px solid #343b5b;border-radius:9px;color:#fff;padding:11px}
+@media(max-width:560px){.saved-filter{max-width:100%}}
