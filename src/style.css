@@ -17,3 +17,5 @@ html[data-theme=light] .toolbar>button,html[data-theme=light] .tab,html[data-the
 .store-status{font-size:11px;color:#7fcea9}
 html[data-theme=light] .theme-card{background:#fff;border-color:#d6dced}html[data-theme=light] .theme-card p{color:#59647e}
 @media(max-width:560px){.theme-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.theme-card{padding:9px}.theme-preview{height:80px}}
+
+#private-tab{border:1px solid #66558f;background:#211b35;color:#d9c8ff;border-radius:10px;min-width:38px;height:40px;cursor:pointer}#private-tab:hover{background:#33264f}html[data-theme=light] #private-tab{background:#eee8fb;color:#523d78;border-color:#c9b9e8}
