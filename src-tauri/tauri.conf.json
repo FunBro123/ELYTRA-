@@ -10,21 +10,29 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{
-      "title": "ELYTRA Browser",
-      "width": 1180,
-      "height": 780,
-      "minWidth": 360,
-      "minHeight": 560,
-      "resizable": true
-    }],
-    "security": { "csp": null }
+    "windows": [
+      {
+        "title": "ELYTRA Browser",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 360,
+        "minHeight": 560,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "category": "Utility",
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
     "shortDescription": "ELYTRA cross-platform browser",
     "longDescription": "ELYTRA cross-platform browser with bookmarks, history, downloads and extensions"
   }
