@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Webview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
+import html2canvasSource from "html2canvas/dist/html2canvas.min.js?raw";
 
 const $ = (id) => document.getElementById(id);
 const tabsEl = $("tabs"), address = $("address"), home = $("home"), webviews = $("webviews"), stage = $("stage");
@@ -123,7 +124,7 @@ function renderPage(name){
  }
  if(name==="screenshot"){
   const p=document.createElement("p");p.textContent="Снимок всей прокручиваемой страницы в PNG. Изображения с ограничениями CORS могут не попасть в снимок.";wrap.append(p);
-  const png=document.createElement("button");png.textContent="Сделать полноразмерный PNG";png.disabled=!activeTab()?.view;png.onclick=async()=>{try{await activeTab()?.view?.eval("(async()=>{if(!window.html2canvas){await new Promise((resolve,reject)=>{const s=document.createElement(\"script\");s.src=\"https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js\";s.onload=resolve;s.onerror=reject;document.head.append(s)})}const root=document.documentElement;const canvas=await window.html2canvas(root,{useCORS:true,allowTaint:false,scale:1,windowWidth:Math.max(root.scrollWidth,document.body.scrollWidth),windowHeight:Math.max(root.scrollHeight,document.body.scrollHeight),scrollX:0,scrollY:0});const link=document.createElement(\"a\");link.download=\"elytra-full-page.png\";link.href=canvas.toDataURL(\"image/png\");link.click()})()")}catch(e){alert("Не удалось создать PNG: "+String(e))}};wrap.append(png);
+  const png=document.createElement("button");png.textContent="Сделать полноразмерный PNG";png.disabled=!activeTab()?.view;png.onclick=async()=>{try{const t=activeTab();if(!t?.view)return;const script="(()=>{if(!window.html2canvas){window.eval("+JSON.stringify(html2canvasSource)+")}return window.html2canvas(document.documentElement,{useCORS:true,allowTaint:false,scale:1,windowWidth:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),windowHeight:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight),scrollX:0,scrollY:0}).then(canvas=>{const link=document.createElement(\\"a\\");link.download=\\"elytra-full-page.png\\";link.href=canvas.toDataURL(\\"image/png\\");link.click()})})()";await t.view.eval(script)}catch(e){alert("Не удалось создать PNG: "+String(e))}};wrap.append(png);
   const pdf=document.createElement("button");pdf.textContent="Печать / сохранить в PDF";pdf.disabled=!activeTab()?.view;pdf.onclick=()=>activeTab()?.view?.eval("window.print()");wrap.append(pdf);
  }
  const nav=document.createElement("div");nav.className="page-nav";[["home","Главная"],["store","Магазин тем"],["bookmarks","Закладки"],["history","История"],["downloads","Загрузки"],["plugins","Инструменты"],["extensions","Расширения"],["settings","Темы и настройки"]].forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.className=id===name?"selected":"";b.onclick=()=>showPage(id);nav.append(b)});wrap.prepend(nav);shell(({bookmarks:"Закладки",history:"История",downloads:"Загрузки",plugins:"Инструменты",extensions:"Расширения",settings:"Настройки",store:"Магазин тем",notes:"Заметки",translate:"Переводчик",screenshot:"Снимок страницы"})[name]||"ELYTRA","Управление браузером и инструментами",wrap);updateBookmark();
