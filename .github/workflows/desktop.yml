@@ -45,6 +45,9 @@ jobs:
           draw.polygon([(256, 88), (382, 392), (256, 326), (130, 392)], fill=(74, 222, 220, 255))
           draw.polygon([(256, 154), (315, 340), (256, 300), (197, 340)], fill=(12, 16, 28, 255))
           image.save("src-tauri/icons/icon.png")
+          for n in (32, 128, 256):
+              image.resize((n,n)).save(f"src-tauri/icons/{n}x{n}.png")
+          image.resize((256,256)).save("src-tauri/icons/128x128@2x.png")
           image.save("src-tauri/icons/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
           PY
       - name: Build Tauri app
