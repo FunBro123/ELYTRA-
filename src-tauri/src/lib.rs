@@ -1,4 +1,5 @@
 use serde::Serialize;
+use tauri::Manager;
 use std::{fs, path::PathBuf};
 
 #[derive(Serialize)]
