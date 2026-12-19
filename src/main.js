@@ -35,8 +35,8 @@ async function bounds(){const w=getCurrentWindow(),scale=await w.scaleFactor(),s
 async function injectPageTools(tab){
  if(!tab?.view)return;
  const adblock=!!plugins.adblock;
- const matching=extensions.filter(x=>x.enabled&&(!x.match||x.match==="*"||(()=>{try{return new URL(tab.url).hostname.includes(x.match.replace(/^\\*\\./,""))}catch{return false}})()));
- const userScripts=matching.map(x=>x.code).join("\\n;\\n");
+ const matching=extensions.filter(x=>x.enabled&&(!x.match||x.match==="*"||(()=>{try{return new URL(tab.url).hostname.includes(x.match.replace(/^\*\./,""))}catch{return false}})()));
+ const userScripts=matching.map(x=>x.code).join(";\n");
  const script=`(()=>{const clean=()=>{const selectors=['[id*="ad-"]','[class*="ad-banner"]','[class*="advertisement"]','[class*="sponsor"]','[class*="promoted"]','iframe[src*="doubleclick"]','iframe[src*="googlesyndication"]','[aria-label*="Advertisement"]','[aria-label*="Реклама"]'];for(const s of selectors){try{document.querySelectorAll(s).forEach(e=>e.remove())}catch{}}};if(${adblock}){clean();if(!window.__elytraAdObserver)window.__elytraAdObserver=new MutationObserver(clean);if(!window.__elytraAdObserverStarted){window.__elytraAdObserver.observe(document.documentElement,{childList:true,subtree:true});window.__elytraAdObserverStarted=true;}}else if(window.__elytraAdObserver){window.__elytraAdObserver.disconnect();window.__elytraAdObserverStarted=false;}try{(new Function(${JSON.stringify(userScripts)}))()}catch(e){console.error("ELYTRA extension error",e)}})()`;
  try{await tab.view.eval(script)}catch(e){console.debug("ELYTRA page tools",e)}
 }
