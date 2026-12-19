@@ -49,6 +49,7 @@ jobs:
               image.resize((n,n)).save(f"src-tauri/icons/{n}x{n}.png")
           image.resize((256,256)).save("src-tauri/icons/128x128@2x.png")
           image.save("src-tauri/icons/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
+          image.save("src-tauri/icons/icon.icns", format="ICNS")
           PY
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
