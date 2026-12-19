@@ -1,0 +1,60 @@
+name: Предложить тему ELYTRA
+description: Отправить тему для добавления в интернет-магазин ELYTRA
+title: "Тема: "
+labels: ["theme-submission"]
+body:
+  - type: input
+    id: theme_name
+    attributes:
+      label: Название темы
+      placeholder: Например, Ocean
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание
+    validations:
+      required: true
+  - type: input
+    id: theme_id
+    attributes:
+      label: Уникальный ID
+      description: Только латинские буквы, цифры и дефисы
+    validations:
+      required: true
+  - type: input
+    id: background
+    attributes:
+      label: Цвет фона (#RRGGBB)
+      placeholder: "#101827"
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: Цвет поверхностей (#RRGGBB)
+      placeholder: "#1B2638"
+    validations:
+      required: true
+  - type: input
+    id: text
+    attributes:
+      label: Цвет текста (#RRGGBB)
+      placeholder: "#F4F7FF"
+    validations:
+      required: true
+  - type: input
+    id: accent
+    attributes:
+      label: Акцентный цвет (#RRGGBB)
+      placeholder: "#6688FF"
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Подтверждение
+      options:
+        - label: Я проверил тему и разрешаю включить её в каталог ELYTRA
+          required: true
