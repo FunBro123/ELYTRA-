@@ -5,7 +5,6 @@ import { invoke } from "@tauri-apps/api/core";
 const $ = (id) => document.getElementById(id);
 const tabsEl = $("tabs"), address = $("address"), home = $("home"), webviews = $("webviews"), stage = $("stage");
 let tabs = [], activeId = null, serial = 0, page = "home";
-let sessionTabs = read("elytra.session", []);
 const read = (key, fallback=[]) => { try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; } };
 const store = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 let bookmarks = read("elytra.bookmarks"), historyItems = read("elytra.history"), downloads = read("elytra.downloads"), notes = read("elytra.notes", {});
@@ -42,8 +41,10 @@ async function injectPageTools(tab){
  const script=`(()=>{const clean=()=>{const selectors=['[id*="ad-"]','[class*="ad-banner"]','[class*="advertisement"]','[class*="sponsor"]','[class*="promoted"]','iframe[src*="doubleclick"]','iframe[src*="googlesyndication"]','[aria-label*="Advertisement"]','[aria-label*="Реклама"]'];for(const s of selectors){try{document.querySelectorAll(s).forEach(e=>e.remove())}catch{}}};if(${adblock}){clean();if(!window.__elytraAdObserver)window.__elytraAdObserver=new MutationObserver(clean);if(!window.__elytraAdObserverStarted){window.__elytraAdObserver.observe(document.documentElement,{childList:true,subtree:true});window.__elytraAdObserverStarted=true;}}else if(window.__elytraAdObserver){window.__elytraAdObserver.disconnect();window.__elytraAdObserverStarted=false;}try{(new Function(${JSON.stringify(userScripts)}))()}catch(e){console.error("ELYTRA extension error",e)}})()`;
  try{await tab.view.eval(script)}catch(e){console.debug("ELYTRA page tools",e)}
 }
-async function createTab(url=null){
- const id="elytra-tab-"+(++serial);tabs.push({id,title:url?titleFor(url):"Новая вкладка",url,view:null});activeId=id;renderTabs();if(url)await showWebview(activeTab());else showPage("home");
+function saveSession(){store("elytra.session",tabs.filter(t=>!t.privateMode&&t.url).map(t=>({url:t.url,title:t.title})).slice(0,12));}
+function restoreSession(){const saved=read("elytra.session",[]);if(!Array.isArray(saved))return;for(const item of saved.slice(0,12)){try{const u=new URL(item.url);if(["http:","https:"].includes(u.protocol))tabs.push({id:"elytra-tab-"+(++serial),title:item.title||titleFor(u.href),url:u.href,view:null,privateMode:false});}catch{}}if(tabs.length){activeId=tabs[0].id;renderTabs();void showWebview(activeTab());}}
+async function createTab(url=null,privateMode=false){
+ const id="elytra-tab-"+(++serial);tabs.push({id,title:url?titleFor(url):privateMode?"Приватная вкладка":"Новая вкладка",url,view:null,privateMode});activeId=id;renderTabs();saveSession();if(url)await showWebview(activeTab());else showPage("home");
 }
 async function showPage(name){
  page=name;for(const t of tabs)if(t.view)await t.view.hide();
