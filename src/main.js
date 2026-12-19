@@ -13,7 +13,7 @@ let theme = localStorage.getItem("elytra.theme") || "dark";
 let customThemeData = read("elytra.customTheme", null);
 let extensions = read("elytra.extensions", []);
 const pluginInfo = [
- ["adblock","Блокировщик рекламы","Удаляет типовые рекламные блоки и всплывающие элементы на открытых страницах.","盾"],
+ ["adblock","Блокировщик рекламы","Фильтрует типовые рекламные блоки, рекламные iframe и всплывающие элементы на открытых страницах.","盾"],
  ["translator","Переводчик страниц","Открывает перевод текущего сайта через Google Переводчик.","文"],
  ["notes","Заметки на сайте","Сохраняет личные заметки отдельно для каждого адреса.","✎"],
  ["screenshot","Снимок страницы","Открывает печать страницы — можно сохранить страницу в PDF средствами системы.","▧"]
@@ -77,7 +77,7 @@ function renderPage(name){
  if(name==="downloads"){
   const form=document.createElement("form");form.className="download-form";const input=document.createElement("input");input.placeholder="Прямая ссылка на файл (https://…)";const btn=document.createElement("button");btn.textContent="Скачать";form.append(input,btn);form.onsubmit=async e=>{e.preventDefault();await downloadFile(input.value)};wrap.append(form);
   downloads.forEach((x,i)=>wrap.append(row(x.name,x.status+(x.size?" · "+x.size:""),()=>{if(x.url)window.open(x.url,"_blank")},"Источник"),row("Удалить запись",x.url||"",()=>{downloads=downloads.filter((_,n)=>n!==i);store("elytra.downloads",downloads);renderPage("downloads")},"Удалить")));
-  const note=document.createElement("p");note.className="muted-note";note.textContent="Здесь отображаются файлы, скачанные через форму ELYTRA. Автоматический перехват загрузок из сторонних сайтов пока зависит от системного WebView.";wrap.append(note);
+  const note=document.createElement("p");note.className="muted-note";note.textContent="Здесь отображаются загрузки, запущенные вручную или перехваченные по прямым ссылкам. Сайты, которые создают файлы через JavaScript или Blob, могут требовать отдельного сохранения самим сайтом.";wrap.append(note);
  }
  if(name==="plugins"){
   pluginInfo.forEach(([id,title,desc,icon])=>{const r=document.createElement("div");r.className="plugin-row";const info=document.createElement("div"),h=document.createElement("strong"),p=document.createElement("small");h.textContent=icon+"  "+title;p.textContent=desc;info.append(h,p);const label=document.createElement("label");label.className="switch";const input=document.createElement("input");input.type="checkbox";input.checked=!!plugins[id];input.onchange=()=>{plugins[id]=input.checked;store("elytra.plugins",plugins);if(id==="adblock")injectPageTools(activeTab());};const span=document.createElement("span");label.append(input,span);r.append(info,label);if(id!=="adblock"){const launch=document.createElement("button");launch.textContent="Открыть";launch.onclick=()=>showPage(id==="notes"?"notes":id==="translator"?"translate":"screenshot");r.append(launch);}wrap.append(r);});
@@ -126,7 +126,7 @@ async function downloadFile(raw){
  const url=normalize(raw);if(!url)return;
  const entry={name:titleFor(url).split("/").pop()||"Файл",url,status:"Загрузка…",createdAt:Date.now()};
  downloads.unshift(entry);store("elytra.downloads",downloads);renderPage("downloads");
- try{const result=await invoke("download_file",{url});entry.name=result.filename;entry.status="Сохранено в папку загрузок приложения";entry.size=(result.bytes/1024/1024).toFixed(2)+" МБ";entry.path=result.path;}
+ try{const result=await invoke("download_file",{url});entry.name=result.filename;entry.status="Загрузка завершена";entry.size=(result.bytes/1024/1024).toFixed(2)+" МБ";entry.path=result.path;}
  catch(e){entry.status="Ошибка загрузки: "+String(e);entry.error=String(e);}
  store("elytra.downloads",downloads);renderPage("downloads");
 }
