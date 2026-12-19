@@ -54,7 +54,7 @@ async function showPage(name){
 async function showWebview(tab){
  page="web";home.style.display="none";webviews.style.display="block";
  try{const b=await bounds();for(const t of tabs)if(t.id!==tab.id&&t.view)await t.view.hide();
- if(!tab.view){tab.view=new Webview(getCurrentWindow(),tab.id,{url:tab.url,...b,focus:true});tab.view.once("tauri://error",e=>console.error("WebView",e));}
+ if(!tab.view){tab.view=new Webview(getCurrentWindow(),tab.id,{url:tab.url,...b,focus:true});tab.view.once("tauri://error",e=>console.error("WebView",e));tab.navigationUnlisten=await tab.view.onNavigation(event=>{const next=event.url;if(!next||!/^https?:/i.test(next))return;tab.url=next;tab.title=titleFor(next);if(activeId===tab.id)address.value=next;addHistory(next);saveSession();renderTabs();});tab.pageLoadUnlisten=await tab.view.onPageLoad(event=>{if(event.url&&/^https?:/i.test(event.url)){tab.url=event.url;tab.title=titleFor(event.url);if(activeId===tab.id)address.value=event.url;addHistory(event.url);saveSession();renderTabs();setTimeout(()=>injectPageTools(tab),500);}});}
  else{await tab.view.setBounds(b);await tab.view.show();await tab.view.eval("window.location.href="+JSON.stringify(tab.url));}
  address.value=tab.url||"";setTimeout(()=>injectPageTools(tab),700);
  }catch(e){console.error(e);showPage("home");alert("Не удалось открыть страницу. Проверьте подключение.");}
