@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Webview } from "@tauri-apps/api/webview";
+import { invoke } from "@tauri-apps/api/core";
 
 const $ = (id) => document.getElementById(id);
 const tabsEl = $("tabs"), address = $("address"), home = $("home"), webviews = $("webviews"), stage = $("stage");
@@ -9,6 +10,7 @@ const store = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 let bookmarks = read("elytra.bookmarks"), historyItems = read("elytra.history"), downloads = read("elytra.downloads"), notes = read("elytra.notes", {});
 let plugins = read("elytra.plugins", {adblock:true,translator:true,notes:true,screenshot:true});
 let theme = localStorage.getItem("elytra.theme") || "dark";
+let extensions = read("elytra.extensions", []);
 const pluginInfo = [
  ["adblock","Блокировщик рекламы","Удаляет типовые рекламные блоки и всплывающие элементы на открытых страницах.","盾"],
  ["translator","Переводчик страниц","Открывает перевод текущего сайта через Google Переводчик.","文"],
@@ -33,6 +35,8 @@ async function bounds(){const w=getCurrentWindow(),scale=await w.scaleFactor(),s
 async function injectPageTools(tab){
  if(!tab?.view)return;
  const adblock=!!plugins.adblock;
+ const matching=extensions.filter(x=>x.enabled && (!x.match || x.match==="*" || (()=>{try{return new URL(tab.url).hostname.includes(x.match.replace(/^\\*\\./,""))}catch{return false}})()));
+ const userScripts=matching.map(x=>x.code).join("\\n;\\n");
  const script=`(()=>{if(window.__elytraToolsInstalled)return;window.__elytraToolsInstalled=true;const clean=()=>{const selectors=['[id*=" 광고"]','[id*="ad-"]','[class*="ad-banner"]','[class*="advertisement"]','[class*="sponsor"]','iframe[src*="doubleclick"]','iframe[src*="googlesyndication"]','[aria-label*="Advertisement"]'];for(const s of selectors){try{document.querySelectorAll(s).forEach(e=>e.remove())}catch{}}};if(${adblock}){clean();new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});} })()`;
  try{await tab.view.eval(script)}catch(e){console.debug("ELYTRA page tools",e)}
 }
@@ -75,6 +79,18 @@ function renderPage(name){
  if(name==="plugins"){
   pluginInfo.forEach(([id,title,desc,icon])=>{const r=document.createElement("div");r.className="plugin-row";const info=document.createElement("div"),h=document.createElement("strong"),p=document.createElement("small");h.textContent=icon+"  "+title;p.textContent=desc;info.append(h,p);const label=document.createElement("label");label.className="switch";const input=document.createElement("input");input.type="checkbox";input.checked=!!plugins[id];input.onchange=()=>{plugins[id]=input.checked;store("elytra.plugins",plugins);if(id==="adblock")injectPageTools(activeTab());};const span=document.createElement("span");label.append(input,span);r.append(info,label);if(id!=="adblock"){const launch=document.createElement("button");launch.textContent="Открыть";launch.onclick=()=>showPage(id==="notes"?"notes":id==="translator"?"translate":"screenshot");r.append(launch);}wrap.append(r);});
  }
+ if(name==="extensions"){
+  const intro=document.createElement("p");intro.className="muted-note";intro.textContent="Локальные расширения ELYTRA — пользовательские JavaScript-скрипты с ограничением по домену. Добавляйте только код, которому доверяете.";wrap.append(intro);
+  const form=document.createElement("div");form.className="extension-editor";
+  const nameInput=document.createElement("input");nameInput.placeholder="Название расширения";
+  const matchInput=document.createElement("input");matchInput.placeholder="Домен (например: example.com) или *";
+  const codeInput=document.createElement("textarea");codeInput.className="notes-area";codeInput.placeholder="// JavaScript, который будет запускаться на подходящих страницах";
+  const save=document.createElement("button");save.textContent="Добавить расширение";save.onclick=()=>{const name=nameInput.value.trim(),match=matchInput.value.trim()||"*",code=codeInput.value.trim();if(!name||!code){alert("Укажите название и код расширения.");return;}extensions.unshift({id:crypto.randomUUID(),name,match,code,enabled:true});store("elytra.extensions",extensions);renderPage("extensions")};
+  form.append(nameInput,matchInput,codeInput,save);wrap.append(form);
+  const importInput=document.createElement("input");importInput.type="file";importInput.accept=".json,application/json";importInput.onchange=async()=>{try{const data=JSON.parse(await importInput.files[0].text());if(!Array.isArray(data))throw new Error();extensions=[...data.filter(x=>x&&typeof x.name==="string"&&typeof x.code==="string"&&typeof x.match==="string").map(x=>({...x,id:x.id||crypto.randomUUID(),enabled:!!x.enabled})),...extensions];store("elytra.extensions",extensions);renderPage("extensions")}catch{alert("Файл расширений имеет неверный формат.")}};wrap.append(importInput);
+  const exportBtn=document.createElement("button");exportBtn.textContent="Экспорт расширений";exportBtn.onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(extensions,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download="elytra-extensions.json";a.click();URL.revokeObjectURL(u)};wrap.append(exportBtn);
+  extensions.forEach(x=>{const r=row(x.name,"Домен: "+x.match,()=>{extensions=extensions.filter(y=>y.id!==x.id);store("elytra.extensions",extensions);renderPage("extensions")},"Удалить");const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=!!x.enabled;toggle.onchange=()=>{x.enabled=toggle.checked;store("elytra.extensions",extensions)};r.prepend(toggle);wrap.append(r)});
+ }
  if(name==="settings"){
   const heading=document.createElement("h3");heading.textContent="Оформление";wrap.append(heading);const select=document.createElement("select");select.innerHTML='<option value="dark">ELYTRA Dark</option><option value="midnight">Midnight Blue</option><option value="light">Cloud Light</option>';select.value=theme;select.onchange=()=>{theme=select.value;localStorage.setItem("elytra.theme",theme);applyTheme()};wrap.append(select);
   const search=document.createElement("select");search.innerHTML='<option value="https://www.google.com/search?q=">Google</option><option value="https://www.bing.com/search?q=">Bing</option><option value="https://duckduckgo.com/?q=">DuckDuckGo</option>';search.value=localStorage.getItem("elytra.searchEngine")||"https://www.google.com/search?q=";search.onchange=()=>localStorage.setItem("elytra.searchEngine",search.value);wrap.append(document.createElement("hr"),document.createTextNode("Поисковая система по умолчанию"),search);
@@ -91,9 +107,11 @@ function renderPage(name){
  const nav=document.createElement("div");nav.className="page-nav";[["home","Главная"],["bookmarks","Закладки"],["history","История"],["downloads","Загрузки"],["plugins","Плагины"],["settings","Настройки"]].forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.className=id===name?"selected":"";b.onclick=()=>showPage(id);nav.append(b)});wrap.prepend(nav);shell(({bookmarks:"Закладки",history:"История",downloads:"Загрузки",plugins:"Плагины",settings:"Настройки",notes:"Заметки",translate:"Переводчик",screenshot:"Снимок страницы"})[name]||"ELYTRA","Управление браузером и инструментами",wrap);updateBookmark();
 }
 async function downloadFile(raw){
- const url=normalize(raw);if(!url)return;const entry={name:titleFor(url).split("/").pop()||"Файл",url,status:"Загрузка…",createdAt:Date.now()};downloads.unshift(entry);store("elytra.downloads",downloads);renderPage("downloads");
- try{const response=await fetch(url);if(!response.ok)throw new Error("HTTP "+response.status);const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const a=document.createElement("a");a.href=objectUrl;a.download=decodeURIComponent(new URL(url).pathname.split("/").pop()||"download");a.click();URL.revokeObjectURL(objectUrl);entry.name=a.download;entry.status="Загружено";entry.size=(blob.size/1024/1024).toFixed(2)+" МБ";}
- catch(e){entry.status="Не удалось скачать автоматически (возможен CORS). Открыть источник";entry.error=String(e);}
+ const url=normalize(raw);if(!url)return;
+ const entry={name:titleFor(url).split("/").pop()||"Файл",url,status:"Загрузка…",createdAt:Date.now()};
+ downloads.unshift(entry);store("elytra.downloads",downloads);renderPage("downloads");
+ try{const result=await invoke("download_file",{url});entry.name=result.filename;entry.status="Сохранено в папку загрузок приложения";entry.size=(result.bytes/1024/1024).toFixed(2)+" МБ";entry.path=result.path;}
+ catch(e){entry.status="Ошибка загрузки: "+String(e);entry.error=String(e);}
  store("elytra.downloads",downloads);renderPage("downloads");
 }
 function applyTheme(){document.documentElement.dataset.theme=theme;}
