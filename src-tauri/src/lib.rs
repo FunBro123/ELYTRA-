@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn filename_rejects_path_separators_and_unsafe_characters() {
-        assert_eq!(safe_filename("../../hello world?.zip"), "....hello world.zip");
+        assert_eq!(safe_filename("../../hello world?.zip"), "hello world.zip");
     }
 
     #[test]
