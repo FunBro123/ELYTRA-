@@ -107,3 +107,26 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running ELYTRA");
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::safe_filename;
+
+    #[test]
+    fn filename_rejects_path_separators_and_unsafe_characters() {
+        assert_eq!(safe_filename("../../hello world?.zip"), "....hello world.zip");
+    }
+
+    #[test]
+    fn filename_has_fallback_when_empty() {
+        assert_eq!(safe_filename("../../"), "download.bin");
+        assert_eq!(safe_filename("..."), "download.bin");
+    }
+
+    #[test]
+    fn filename_is_length_limited() {
+        let input = format!("{}.txt", "a".repeat(200));
+        assert!(safe_filename(&input).len() <= 120);
+    }
+}
