@@ -57,3 +57,10 @@ jobs:
         run: cargo tauri android init --ci
       - name: Build Android APK
         run: cargo tauri android build --apk
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ELYTRA-Android-APK
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
