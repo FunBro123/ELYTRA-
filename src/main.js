@@ -20,13 +20,8 @@ const pluginInfo = [
  ["notes","Заметки на сайте","Сохраняет личные заметки отдельно для каждого адреса.","✎"],
  ["screenshot","Снимок страницы","Открывает печать страницы — можно сохранить страницу в PDF средствами системы.","▧"]
 ];
-function normalize(raw) {
- const v=raw.trim(); if(!v)return null;
- try { const u=new URL(v); if(["http:","https:"].includes(u.protocol))return u.href; } catch {}
- if(/^[\w-]+(?:\.[\w-]+)+(?:[/:?#].*)?$/i.test(v))return "https://"+v;
- const engine=localStorage.getItem("elytra.searchEngine")||"https://www.google.com/search?q=";
- return engine+encodeURIComponent(v);
-}
+import { normalizeAddress } from "./engine/url-utils.js";
+const normalize = (raw) => normalizeAddress(raw, localStorage.getItem("elytra.searchEngine"));
 function activeTab(){return tabs.find(t=>t.id===activeId);}
 function titleFor(url){try{return new URL(url).hostname}catch{return url}}
 function addHistory(url,tab=activeTab()){if(tab?.privateMode)return;try{const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))return;}catch{return;}const now=Date.now(),last=historyItems[0];if(last?.url===url&&now-(last.visitedAt||0)<3000)return;historyItems=[{url,title:titleFor(url),visitedAt:now},...historyItems.filter(x=>x.url!==url)].slice(0,500);store("elytra.history",historyItems);renderSaved();}
