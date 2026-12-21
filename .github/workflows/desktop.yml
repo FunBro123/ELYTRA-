@@ -32,8 +32,6 @@ jobs:
       - run: npm install
       - name: Test JavaScript utilities
         run: npm test
-      - name: Test Rust native code
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
       - name: Generate application icons
         shell: bash
         run: |
@@ -55,6 +53,8 @@ jobs:
           image.save("src-tauri/icons/icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
           image.save("src-tauri/icons/icon.icns", format="ICNS")
           PY
+      - name: Test Rust native code
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
         env:
