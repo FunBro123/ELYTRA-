@@ -101,42 +101,10 @@ async fn download_file(app: tauri::AppHandle, url: String) -> Result<DownloadRes
 }
 
 
-#[tauri::command]
-async fn save_download_blob(app: tauri::AppHandle, filename: String, data_base64: String) -> Result<DownloadResult, String> {
-    use base64::Engine;
-    const MAX_BLOB_BYTES: usize = 64 * 1024 * 1024;
-    if data_base64.len() > (MAX_BLOB_BYTES * 4 / 3 + 8) {
-        return Err("Blob превышает лимит ELYTRA (64 МБ)".into());
-    }
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data_base64.as_bytes()).map_err(|_| "Некорректные данные Blob".to_string())?;
-    if bytes.len() > MAX_BLOB_BYTES {
-        return Err("Blob превышает лимит ELYTRA (64 МБ)".into());
-    }
-    let filename = safe_filename(&filename);
-    let mut dir: PathBuf = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    dir.push("downloads");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut path = dir.join(&filename);
-    if path.exists() {
-        let stem = std::path::Path::new(&filename).file_stem().and_then(|s| s.to_str()).unwrap_or("download");
-        let ext = std::path::Path::new(&filename).extension().and_then(|s| s.to_str()).unwrap_or("");
-        let mut n = 1;
-        loop {
-            let candidate = dir.join(if ext.is_empty() { format!("{stem} ({n})") } else { format!("{stem} ({n}).{ext}") });
-            if !candidate.exists() { path = candidate; break; }
-            n += 1;
-        }
-    }
-    tokio::fs::write(&path, &bytes).await.map_err(|e| e.to_string())?;
-    let final_name = path.file_name().and_then(|s| s.to_str()).unwrap_or(&filename).to_string();
-    Ok(DownloadResult { path: path.to_string_lossy().to_string(), filename: final_name, bytes: bytes.len() })
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![download_file, save_download_blob])
+        .invoke_handler(tauri::generate_handler![download_file])
         .run(tauri::generate_context!())
         .expect("error while running ELYTRA");
 }
