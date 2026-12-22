@@ -6,8 +6,12 @@ export function parseThreatFeed(input) {
   for (const rawLine of input.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#") || line.startsWith("!") || line.startsWith("//")) continue;
-    let candidate = line.split(/\s+/)[0].toLowerCase();
-    if (candidate === "0.0.0.0" || candidate === "127.0.0.1" || candidate === "::1") continue;
+    const fields = line.split(/\s+/);
+    let candidate = fields[0].toLowerCase();
+    if (candidate === "0.0.0.0" || candidate === "127.0.0.1" || candidate === "::1") {
+      candidate = (fields[1] || "").toLowerCase();
+      if (!candidate) continue;
+    }
     if (candidate.includes("://")) {
       try { candidate = new URL(candidate).hostname.toLowerCase(); } catch { continue; }
     }
