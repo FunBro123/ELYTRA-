@@ -32,3 +32,15 @@ test("blocks domains explicitly added to the block list", () => {
 test("normalizes domain rules", () => {
   assert.deepEqual(normalizeDomainRules([" Example.COM ", "*.example.com", "", "bad/path", "example.com"]), ["example.com"]);
 });
+
+
+test("blocks domains found in the threat intelligence feed", () => {
+  assert.equal(classifyNavigation("https://login.bad.example", { threatDomains: ["bad.example"] }).action, "block");
+  assert.equal(classifyNavigation("https://good.example", { threatDomains: ["bad.example"] }).action, "allow");
+});
+
+test("NEX trust requires an explicit configured domain, not an arbitrary .nex suffix", () => {
+  assert.equal(classifyNavigation("https://unknown.nex").action, "allow");
+  assert.equal(classifyNavigation("https://unknown.nex").trusted, false);
+  assert.equal(classifyNavigation("https://chat.example.com", { nexDomains: ["example.com"] }).trusted, "nex");
+});
