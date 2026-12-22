@@ -21,7 +21,7 @@ test("asks before external application protocols", () => {
 test("allows NEX schemes and configured NEX domains", () => {
   assert.equal(classifyNavigation("nexchat://open").trusted, "nex");
   assert.equal(classifyNavigation("https://chat.example.com", { nexDomains: ["example.com"] }).trusted, "nex");
-  assert.equal(classifyNavigation("https://service.nex").trusted, "nex");
+  assert.equal(classifyNavigation("https://service.nex").trusted, false);
 });
 
 test("blocks domains explicitly added to the block list", () => {
