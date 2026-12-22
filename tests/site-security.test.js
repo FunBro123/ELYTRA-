@@ -44,3 +44,14 @@ test("NEX trust requires an explicit configured domain, not an arbitrary .nex su
   assert.equal(classifyNavigation("https://unknown.nex").trusted, false);
   assert.equal(classifyNavigation("https://chat.example.com", { nexDomains: ["example.com"] }).trusted, "nex");
 });
+
+
+import { parseThreatFeed } from "../src/engine/threat-feed.js";
+
+test("parses clean phishing domains and hosts entries from the community feed", () => {
+  assert.deepEqual(parseThreatFeed("# comment\nexample-phish.test\n0.0.0.0 evil.example.test\n127.0.0.1 localhost\nhttps://bad.example.test/path\ninvalid_domain\n"), ["example-phish.test", "evil.example.test", "bad.example.test"]);
+});
+
+test("deduplicates and normalizes threat feed domains", () => {
+  assert.deepEqual(parseThreatFeed("Example.com\nexample.com\n*.sub.example.com\n"), ["example.com", "sub.example.com"]);
+});
