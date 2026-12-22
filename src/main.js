@@ -13,7 +13,9 @@ let bookmarks = read("elytra.bookmarks"), historyItems = read("elytra.history"),
 let plugins = read("elytra.plugins", {adblock:true,translator:true,notes:true,screenshot:true});
 let theme = localStorage.getItem("elytra.theme") || "dark";
 let customThemeData = read("elytra.customTheme", null);
-let extensions = read("elytra.extensions", []);\nlet threatDomains = read("elytra.threatDomains", []);\nlet threatFeedUpdatedAt = Number(read("elytra.threatFeedUpdatedAt", 0)) || 0;
+let extensions = read("elytra.extensions", []);
+let threatDomains = read("elytra.threatDomains", []);
+let threatFeedUpdatedAt = Number(read("elytra.threatFeedUpdatedAt", 0)) || 0;
 const pluginInfo = [
  ["adblock","Блокировщик рекламы","Фильтрует типовые рекламные блоки, рекламные iframe и всплывающие элементы на открытых страницах.","盾"],
  ["translator","Переводчик страниц","Открывает перевод текущего сайта через Google Переводчик.","文"],
