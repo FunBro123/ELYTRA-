@@ -19,7 +19,7 @@ export function classifyNavigation(raw, options = {}) {
 
   const nexSchemes = new Set(["nex:", "nexchat:", "nexmusic:", "nexos:", "elytra-nex:"]);
   const nexDomains = Array.isArray(options.nexDomains) ? options.nexDomains : [];
-  if (nexSchemes.has(protocol) || (WEB.has(protocol) && (url.hostname.toLowerCase().endsWith(".nex") || nexDomains.some(rule => hostMatches(url.hostname.toLowerCase(), rule))))) {
+  if (nexSchemes.has(protocol) || (WEB.has(protocol) && nexDomains.some(rule => hostMatches(url.hostname.toLowerCase(), rule)))) {
     return { action: "allow", trusted: "nex", url: url.href };
   }
 
@@ -27,6 +27,8 @@ export function classifyNavigation(raw, options = {}) {
     const host = url.hostname.toLowerCase();
     const blocked = (options.blockedDomains || []).some(rule => hostMatches(host, rule));
     if (blocked) return { action: "block", reason: "Домен находится в списке заблокированных сайтов ELYTRA.", url: url.href };
+    const threatMatch = (options.threatDomains || []).some(rule => hostMatches(host, rule));
+    if (threatMatch) return { action: "block", reason: "Домен найден в обновляемом списке фишинговых сайтов.", source: "community-threat-feed", url: url.href };
     return { action: "allow", trusted: false, url: url.href };
   }
 
